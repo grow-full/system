@@ -5,6 +5,13 @@ const Sound = (() => {
   let master = null;
   const active = {};
 
+  function resumeAudio() {
+    if (ctx && (ctx.state === 'suspended' || ctx.state === 'interrupted')) {
+      // 브라우저가 재생을 막으면 다음 입력에서 다시 시도한다.
+      ctx.resume().catch(() => {});
+    }
+  }
+
   function ensure() {
     if (!ctx) {
       const AC = window.AudioContext || window.webkitAudioContext;
@@ -14,9 +21,20 @@ const Sound = (() => {
       master.gain.value = 0.8;
       master.connect(ctx.destination);
     }
-    if (ctx.state === 'suspended') ctx.resume();
+    resumeAudio();
     return ctx;
   }
+
+  // 비동기 화면 전환 뒤 재생을 시작하더라도 실제 사용자 입력 중에 오디오를 준비한다.
+  function unlockAudio(event) {
+    if (event.isTrusted) ensure();
+  }
+
+  document.addEventListener('click', unlockAudio, true);
+  document.addEventListener('keydown', unlockAudio, true);
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden) resumeAudio();
+  });
 
   function noiseSource() {
     const length = ctx.sampleRate * 2;
